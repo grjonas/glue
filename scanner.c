@@ -355,6 +355,7 @@ ScannerResult scanner_scan_number(Scanner* scanner, Token* token_ref)
         return SCANNER_RESULT_RECOVERABLE_ERROR;
     }
     scanner_consume_until_exclusive(scanner, not_digit);
+    // TODO: Fix this
     scanner_peek_char(scanner, &charr);
 
     if (charr == '.')
