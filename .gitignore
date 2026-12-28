@@ -2,3 +2,8 @@ main
 .personal
 tags
 main_test
+
+
+# Added by cargo
+
+/target
