@@ -1,0 +1,1 @@
+a = pritt(to_uppercase("Hello, World!") + new)
