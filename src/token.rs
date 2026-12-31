@@ -1,20 +1,24 @@
 use crate::dependencies::*;
 
+#[derive(Clone)]
+#[derive(Debug)]
 pub struct Token
 {
     pub span: Span,
     pub info: TokenInfo,
 }
 
+#[derive(Clone)]
+#[derive(Debug)]
 pub enum TokenInfo
 {
     LeftParen , RightParen,
-    // LeftBrace , RightBrace,
-    // LeftSquare, RightSquare,
-    // Pipe,
-    // Comma,
-    // Semicolon,
-    // Underscore,
+    LeftBrace , RightBrace,
+    LeftSquare, RightSquare,
+    Pipe,
+    Comma,
+    Semicolon,
+    Underscore,
     Newline,
 
     // One or two character tokens.
@@ -22,12 +26,12 @@ pub enum TokenInfo
     Equal     , EqualEqual  , EqualGreater,
     Less      , LessEqual   ,
     Greater   , GreaterEqual,
-    // Dot       , DotDot      ,
-    // Colon     , ColonColon  ,
+    Dot       , DotDot      ,
+    Colon     , ColonColon  ,
     Plus      , PlusEqual   ,
-    // PlusPlus    ,
+    PlusPlus    ,
     Minus     , MinusEqual  ,
-    // MinusMinus ,
+    MinusMinus ,
     MinusGreater,
     Star      , StarEqual   ,
     Slash     , SlashEqual  ,

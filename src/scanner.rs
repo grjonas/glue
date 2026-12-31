@@ -6,8 +6,6 @@ pub struct Scanner
     text    : String  ,
     current : usize   , // The current index into init
     position: Position, // Used for specifying positions for tokens and such
-
-    tokens: Vec<Token>,
 }
 
 pub enum ScannerResult<T>
@@ -17,25 +15,70 @@ pub enum ScannerResult<T>
     Irrecoverable(ScannerError)
 }
 
+#[derive(Debug)]
 pub enum ScannerError
 {
-    Recoverable,
     StringIsNonTerminating(Position),
     ExpectedCharacter(Position, String), // the string is either format "'a'", or something like
                                          // "digit", etc. There's room for creativity.
+    FailedToScanToken,
     Unknown,
+}
+
+#[macro_export]
+macro_rules! scan_keyword_helper
+{
+    ( $( $x:expr),* ) =>
+    {
+        $(
+            match $x
+            {
+                Some(ok) => return ScannerResult::Ok(ok),
+                _ => {}
+            }
+        )*
+    }
+}
+
+#[macro_export]
+macro_rules! convert_identifier_to_keywords
+{
+    ( $( $x:expr),* ) =>
+    {
+        $(
+            match $x
+            {
+                Some(ok) => return Some(ok),
+                _ => {}
+            }
+        )*
+    }
+}
+
+#[macro_export]
+macro_rules! monadic
+{
+    ( $( $x:expr),* ) =>
+    {
+        $(
+            match $x
+            {
+                Some(ok) => return Some(ok),
+                _ => {}
+            }
+        )*
+    }
 }
 
 impl Scanner
 {
-    pub fn init(text: String) -> Self
+    pub fn init(text: &str) -> Self
     {
         Scanner
         {
-            text,
+            text : String::from(text),
             current: 0,
             position: Position { column: 0, line: 0},
-            tokens: vec![]
         }
     }
 
@@ -90,7 +133,15 @@ impl Scanner
 
     fn peek_str(&self, length: usize) -> Option<String>
     {
-        let peeked = (&self.text[self.current..self.current + length]).to_string();
+        // let peeked = (&self.text[self.current..self.current + length]).to_string();
+        let peeked = &self.text[self.current..];
+
+        if peeked.len() < length
+        {
+            return None;
+        }
+
+        let peeked = peeked[..length].to_string();
     
         if peeked.len() != length
         {
@@ -112,7 +163,7 @@ impl Scanner
         return Some(peeked);
     }
 
-    fn accept_str(&mut self, acceptable: String) -> bool
+    fn accept_str(&mut self, acceptable: &str) -> bool
     {
         let length = acceptable.len();
 
@@ -291,19 +342,19 @@ impl Scanner
         }
     }
 
-    fn scan_identifier(&mut self) -> ScannerResult<Token>
+    fn scan_identifier(&mut self) -> Option<Token>
     {
         let start = self.position.clone();
         let mut identifier = String::from("");
 
         let Some(identifier_start) = self.peek_char() else
         {
-            return ScannerResult::Recoverable;
+            return None;
         };
 
         if !is_identifier_start(identifier_start)
         {
-            return ScannerResult::Recoverable;
+            return None;
         }
 
         self.consume_char();
@@ -329,10 +380,10 @@ impl Scanner
             info: TokenInfo::Identifier(identifier)
         };
 
-        return ScannerResult::Ok(token);
+        return Some(token);
     }
 
-    fn scan_keyword(&mut self, keyword: String, info: TokenInfo) -> Option<Token>
+    fn scan_keyword(&mut self, keyword: &str, info: TokenInfo) -> Option<Token>
     {
         let start = self.position.clone();
         
@@ -356,29 +407,137 @@ impl Scanner
         return None;
     }
 
-    fn scan_keywords(&mut self) -> ScannerResult<Token>
+    fn scan_keywords(&mut self) -> Option<Token>
     {
-        self.scan_keyword("+", TokenInfo::Plus).and_then()
-        self.scan_keyword("+", TokenInfo::Plus)
-            // TokenizeKeyword("<>", new Token.NotEqual         () ) ??
-            // TokenizeKeyword("<=", new Token.LessThanEqual    () ) ??
-            // TokenizeKeyword(">=", new Token.GreaterThanEqual () ) ??
-            //
-            // // Single character symbols
-            // TokenizeKeyword("%", new Token.Percent          () ) ??
-            // TokenizeKeyword("-", new Token.Minus            () ) ??
-            // TokenizeKeyword("+", new Token.Plus             () ) ??
-            // TokenizeKeyword("^", new Token.Caret            () ) ??
-            // TokenizeKeyword("*", new Token.Star             () ) ??
-            // TokenizeKeyword("/", new Token.Slash            () ) ??
-            // TokenizeKeyword("&", new Token.Ampersand        () ) ??
-            // TokenizeKeyword("=", new Token.Equal            () ) ??
-            // TokenizeKeyword("<", new Token.LessThan         () ) ??
-            // TokenizeKeyword(">", new Token.GreaterThan      () ) ??
-            // TokenizeKeyword(":", new Token.Colon            () ) ??
-            // TokenizeKeyword("(", new Token.LeftParenthesis  () ) ??
-            // TokenizeKeyword(")", new Token.RightParenthesis () ) ??
-            // TokenizeKeyword(",", new Token.Comma            () ) ??
+        monadic!
+        (
+            self.scan_keyword("!=", TokenInfo::BangEqual       ),
+            self.scan_keyword("<=", TokenInfo::LessEqual       ),
+            self.scan_keyword(">=", TokenInfo::GreaterEqual    ),
+            self.scan_keyword("%" , TokenInfo::Percent         ),
+            self.scan_keyword("-" , TokenInfo::Minus           ),
+            self.scan_keyword("+" , TokenInfo::Plus            ),
+            self.scan_keyword("*" , TokenInfo::Star            ),
+            self.scan_keyword("/" , TokenInfo::Slash           ),
+            self.scan_keyword("=" , TokenInfo::Equal           ),
+            self.scan_keyword("<" , TokenInfo::Less            ),
+            self.scan_keyword(">" , TokenInfo::Greater         ),
+            self.scan_keyword(":" , TokenInfo::Colon           ),
+            self.scan_keyword("(" , TokenInfo::LeftParen       ),
+            self.scan_keyword(")" , TokenInfo::RightParen      ),
+            self.scan_keyword("," , TokenInfo::Comma           )
+        );
+
+        return None;
+    }
+
+    fn convert_identifier_to_keyword
+        (&self, identifier: &str, keyword_to_match: &str, token: Token) -> Option<Token>
+    {
+        if identifier == keyword_to_match
+        {
+            return Some(token);
+        }
+
+        return None;
+    }
+
+    fn convert_identifier_to_keywords
+        (&self, token: Token) -> Option<Token>
+    {
+        monadic!
+        (
+        );
+
+        return None;
+    }
+
+    fn scan_token(&mut self) -> ScannerResult<Token>
+    {
+        self.consume_until_exclusive(|c| !is_whitespace(c));
+
+        // self.scan_comment();
+
+        match self.scan_str()
+        {
+            ScannerResult::Irrecoverable(err)
+                => return ScannerResult::Irrecoverable(err),
+            ScannerResult::Ok(ok) => return ScannerResult::Ok(ok),
+            _ => {}
+        }
+
+        match self.scan_numeric()
+        {
+            ScannerResult::Irrecoverable(err)
+                => return ScannerResult::Irrecoverable(err),
+            ScannerResult::Ok(ok) => return ScannerResult::Ok(ok),
+            _ => {}
+        }
+
+        if let Some(mut identifier) = self.scan_identifier()
+        {
+            if let Some(new_identifier) = self.convert_identifier_to_keywords(identifier.clone())
+            {
+                identifier = new_identifier;
+            }
+
+            return ScannerResult::Ok(identifier);
+        }
+
+        if let Some(keyword) = self.scan_keywords()
+        {
+            return ScannerResult::Ok(keyword);
+        }
+
+        return ScannerResult::Recoverable;
+    }
+
+    fn remove_comments(tokens: Vec<Token>) -> Vec<Token>
+    {
+        let predicate = |token: &Token|
+        {
+            if let TokenInfo::Comment(_) = token.info
+            {
+                false
+            }
+            else
+            {
+                true
+            }
+        };
+
+        return tokens
+            .into_iter()
+            .filter(predicate)
+            .collect()
+            ;
+    }
+
+    pub fn scan_tokens(&mut self) -> Result<Vec<Token>, ScannerError>
+    {
+        self.current = 0;
+        self.position = Position
+        {
+            column: 0,
+            line  : 0
+        };
+
+        let mut tokens = vec![];
+
+        loop
+        {
+            match self.scan_token()
+            {
+                ScannerResult::Ok(token)
+                    => tokens.push(token),
+
+                ScannerResult::Irrecoverable(err)
+                    => return Err(err),
+
+                ScannerResult::Recoverable
+                    => return Ok(tokens)
+            }
+        }
     }
 
     fn get_current_char(&self) -> Option<char>
@@ -408,6 +567,9 @@ fn is_digit(c: char) -> bool
 
 fn is_alpha(c: char) -> bool
     { c.is_alphabetic() }
+
+fn is_whitespace(c: char) -> bool
+    { c.is_whitespace() }
 
 fn is_identifier_start(c: char) -> bool
     { is_alpha(c) || (c == '_') }

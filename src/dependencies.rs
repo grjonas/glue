@@ -1,4 +1,5 @@
 #[derive(Clone)]
+#[derive(Debug)]
 pub struct Span
 {
     pub start: Position,
@@ -6,6 +7,7 @@ pub struct Span
 }
 
 #[derive(Clone)]
+#[derive(Debug)]
 pub struct Position
 {
     pub column: usize,
